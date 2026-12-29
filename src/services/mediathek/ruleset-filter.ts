@@ -14,6 +14,7 @@ import type {
   Filter,
   MatchingStrategy,
 } from "@/types";
+import { audioVariant, isForeignLanguageVersion } from "@/lib/media-metadata";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("Mediathek");
@@ -27,6 +28,21 @@ import {
   matchesItemTitleIncludes,
   matchesSeasonAndEpisode,
 } from "./episode-matchers";
+
+/**
+ * Both versions of an episode reach Sonarr with the same quality, so which one
+ * it grabs is a coin toss. Offer the foreign-language one only on its own.
+ */
+function preferGermanVersions(matched: MatchedEpisodeInfo[]): MatchedEpisodeInfo[] {
+  const key = ({ tvdbId, episode }: MatchedEpisodeInfo) =>
+    `${tvdbId}_${episode.seasonNumber}_${episode.episodeNumber}`;
+  const german = new Set(
+    matched.filter(({ item }) => audioVariant(item.title) === "standard").map(key)
+  );
+  return matched.filter(
+    (info) => !isForeignLanguageVersion(info.item.title) || !german.has(key(info))
+  );
+}
 
 export async function applyRulesetFilters(
   results: ApiResultItem[],
@@ -153,5 +169,5 @@ export async function applyRulesetFilters(
     }
   }
 
-  return { matchedEpisodes, unmatchedItems };
+  return { matchedEpisodes: preferGermanVersions(matchedEpisodes), unmatchedItems };
 }

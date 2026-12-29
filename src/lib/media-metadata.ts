@@ -62,10 +62,24 @@ export function isSignLanguageVersion(title: string): boolean {
 }
 
 export type AudioVariant = "all" | "standard" | "original" | "description" | "signLanguage";
+
+/**
+ * ZDF publishes foreign series twice and marks the untouched one only with a
+ * trailing ISO 639-2 code: "Izzy (S02/E01)" is dubbed, "Izzy (S02/E01)(nld)" is
+ * Dutch. The codes are listed because any three letters would also match "(neu)".
+ */
+const LANGUAGE_CODE =
+  /\((?:ara|bul|cat|ces|cze|chi|zho|dan|dut|nld|ell|gre|eng|est|fas|per|fin|fra|fre|gle|heb|hin|hrv|hun|ice|isl|ita|jpn|kor|lav|lit|nob|nor|pol|por|ron|rum|rus|slk|slo|slv|spa|srp|swe|tha|tur|ukr|vie)\)\s*$/;
+
+export function isForeignLanguageVersion(title: string): boolean {
+  return LANGUAGE_CODE.test(title);
+}
+
 export function audioVariant(title: string): Exclude<AudioVariant, "all"> {
   if (/Audiodeskription|Hörfassung|\(AD\)/i.test(title)) return "description";
   if (isSignLanguageVersion(title)) return "signLanguage";
   if (/Originalfassung|Originalversion|Originalton|\b(?:OV|OmU)\b/i.test(title)) return "original";
+  if (isForeignLanguageVersion(title)) return "original";
   return "standard";
 }
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseNzbContent } from "@/services/download";
-import { mediaMetadata, mediaMetadataComment, parseMediaMetadata } from "./media-metadata";
+import {
+  audioVariant,
+  mediaMetadata,
+  mediaMetadataComment,
+  parseMediaMetadata,
+  releaseAudioTag,
+} from "./media-metadata";
 
 describe("broadcaster in media metadata", () => {
   it("stores the channel next to the subtitle and audio metadata", () => {
@@ -34,5 +40,20 @@ describe("broadcaster in media metadata", () => {
       subtitleUrl: "https://example.com/t.vtt",
     });
     expect(parseMediaMetadata('{"channel":""}')).toEqual({});
+  });
+});
+
+describe("language codes behind the title", () => {
+  it("does not label a foreign-language version as German", () => {
+    for (const title of ["Izzy (S02/E01)(nld)", "Stockholm Bloodbath(swe)", "Film (eng) "]) {
+      expect(audioVariant(title), title).toBe("original");
+      expect(releaseAudioTag(title), title).toBe("ORIGINAL");
+    }
+  });
+
+  it("leaves German versions and other words in parentheses alone", () => {
+    for (const title of ["Izzy (S02/E01)", "Folge (deu)", "Tatort (neu)", "Die (eng) Gasse"]) {
+      expect(releaseAudioTag(title), title).toBe("GERMAN");
+    }
   });
 });
