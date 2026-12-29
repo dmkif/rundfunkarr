@@ -34,6 +34,21 @@ export function GeneralSettings({ form }: { form: SettingsForm }) {
             )}
           </Field>
           <Field
+            label="Ablage"
+            htmlFor="folder-layout"
+            hint="Ein eigener Ordner pro Download entspricht SABnzbd. In gemeinsamen Ordnern bekommt eine Datei mit schon vorhandenem Namen einen Zusatz wie (2). Post-Processing-Skripte erhalten dann den gemeinsamen Ordner als Job-Ordner."
+          >
+            <Select
+              id="folder-layout"
+              value={getFieldValue("download.folderLayout") || "job"}
+              onChange={(e) => setFieldValue("download.folderLayout", e.target.value)}
+            >
+              <option value="job">Eigener Ordner pro Download (Kategorie/ID)</option>
+              <option value="category">Ordner pro Kategorie</option>
+              <option value="flat">Direkt im Download-Pfad</option>
+            </Select>
+          </Field>
+          <Field
             label="Bevorzugte Qualität"
             hint="Welche Qualitäten im Newznab-Feed angeboten werden."
           >
@@ -69,7 +84,7 @@ export function GeneralSettings({ form }: { form: SettingsForm }) {
           <Field
             label="Fassungen in Suche und Feed"
             htmlFor="audio-variant"
-            hint="Erkennt Fassungen anhand der Titelangaben. Die tatsächliche Audiosprache wird dabei nicht ermittelt. Vorhandene Sprachangaben bleiben beim Konvertieren erhalten. Im Release-Titel stehen Originalfassungen als ORIGINAL und Audiodeskriptionen als GERMAN.AD."
+            hint="Erkennt Fassungen anhand der Titelangaben. Die tatsächliche Audiosprache wird dabei nicht ermittelt. Vorhandene Sprachangaben bleiben beim Konvertieren erhalten. Im Release-Titel stehen Originalfassungen als ORIGINAL, Audiodeskriptionen als GERMAN.AD und Fassungen mit Gebärdensprache als GERMAN.DGS."
           >
             <Select
               id="audio-variant"
@@ -80,6 +95,7 @@ export function GeneralSettings({ form }: { form: SettingsForm }) {
               <option value="standard">Standardfassung</option>
               <option value="original">Originalfassung / OmU</option>
               <option value="description">Audiodeskription / Hörfassung</option>
+              <option value="signLanguage">Gebärdensprache</option>
             </Select>
           </Field>
           <ToggleRow
@@ -97,6 +113,7 @@ export function GeneralSettings({ form }: { form: SettingsForm }) {
             onClick={() =>
               handleSave([
                 "download.path",
+                "download.folderLayout",
                 "download.quality",
                 "download.convertToMkv",
                 "download.subtitleMode",

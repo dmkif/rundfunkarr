@@ -1,6 +1,6 @@
 import { mediathekCache } from "@/lib/cache";
 import { getMinDurationSeconds, isSeriesUmlautStrippingEnabled } from "@/lib/settings";
-import { queryContent } from "../content-search";
+import { isPartialContent, queryContent } from "../content-search";
 import {
   ensureRulesetsLoaded,
   getRulesetsForTopicAndTvdbId,
@@ -215,7 +215,8 @@ export async function fetchSearchResultsById(
       log.debug(`Searching MediathekView API with query: "${query.query}"`);
       try {
         const results = await queryContent([query], 10000, { deduplicate: false });
-        if (results !== null) mediathekCache.set(apiCacheKey, { results });
+        if (results !== null && !isPartialContent(results))
+          mediathekCache.set(apiCacheKey, { results });
         return results;
       } catch (error) {
         log.error(`Query failed for "${query.query}":`, error);
@@ -223,7 +224,9 @@ export async function fetchSearchResultsById(
       }
     })
   );
-  const hasFailedQuery = resultsPerQuery.some((results) => results === null);
+  const hasFailedQuery = resultsPerQuery.some(
+    (results) => results === null || isPartialContent(results)
+  );
   const results = resultsPerQuery
     .flatMap((items) => items ?? [])
     .sort((a, b) => b.filmlisteTimestamp - a.filmlisteTimestamp);
@@ -306,6 +309,7 @@ export async function fetchSearchResultsByString(
 
   const apiCacheKey = `mediathekapi_${trimmedQ ?? "null"}_${season ?? "null"}`;
   let results: ApiResultItem[] | null;
+  let complete = true;
   const cachedApi = mediathekCache.get(apiCacheKey);
 
   if (cachedApi) {
@@ -326,7 +330,9 @@ export async function fetchSearchResultsByString(
     if (results === null) {
       return serializeRss(getEmptyRssResult());
     }
-    mediathekCache.set(apiCacheKey, { results });
+    // Partial results (one source failed) are served but neither cached nor reused.
+    complete = !isPartialContent(results);
+    if (complete) mediathekCache.set(apiCacheKey, { results });
   }
 
   const { matchedEpisodes, unmatchedItems } = await applyRulesetFilters(results);
@@ -350,7 +356,7 @@ export async function fetchSearchResultsByString(
   const allItems = [...newznabItems, ...genericItems];
   const response = convertItemsToRss(allItems, limit, offset);
 
-  mediathekCache.set(cacheKey, { response });
+  if (complete) mediathekCache.set(cacheKey, { response });
   return response;
 }
 
@@ -370,6 +376,7 @@ export async function fetchSearchResultsForRssSync(limit: number, offset: number
 
   const apiCacheKey = "rss_mediathekview_results";
   let results: ApiResultItem[] | null;
+  let complete = true;
   const cachedApi = mediathekCache.get(apiCacheKey);
 
   if (cachedApi) {
@@ -379,7 +386,9 @@ export async function fetchSearchResultsForRssSync(limit: number, offset: number
     if (results === null) {
       return serializeRss(getEmptyRssResult());
     }
-    mediathekCache.set(apiCacheKey, { results });
+    // Partial results (one source failed) are served but neither cached nor reused.
+    complete = !isPartialContent(results);
+    if (complete) mediathekCache.set(apiCacheKey, { results });
   }
 
   const { matchedEpisodes } = await applyRulesetFilters(results);
@@ -388,6 +397,6 @@ export async function fetchSearchResultsForRssSync(limit: number, offset: number
   );
   const response = convertItemsToRss(newznabItems, limit, offset);
 
-  mediathekCache.set(cacheKey, { response });
+  if (complete) mediathekCache.set(cacheKey, { response });
   return response;
 }

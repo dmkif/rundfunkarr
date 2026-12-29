@@ -117,6 +117,8 @@ const VERSION_NOTES = new Set([
   "ad",
   "gebärdensprache",
   "mit gebärdensprache",
+  "dgs",
+  "mit dgs",
   "englisch",
   "französisch",
 ]);

@@ -48,6 +48,11 @@ Für die SRF-API trägst du Consumer Key und Consumer Secret aus dem
 Diese Quellen stehen der Websuche und Newznab einschließlich RSS-Sync zur Verfügung.
 Die vorhandenen Episodenregeln bestimmen weiterhin, welche Releases Sonarr erhält.
 
+Die SRF-API durchsucht nur Sendungsnamen. RundfunkArr übernimmt von bis zu drei passenden
+Sendungen die neuesten Folgen; ein Folgentitel allein findet deshalb keine SRF-Treffer.
+Fällt eine Quelle aus, liefern die übrigen trotzdem Ergebnisse. Diese werden nicht
+zwischengespeichert, und Abos werten einen Lauf nur aus, wenn alle aktivierten Quellen antworten.
+
 SRF-Videoreferenzen werden erst beim Download durch yt-dlp aufgelöst, einschließlich
 der benötigten Stream-Tokens. Ein optionaler Proxy gilt für yt-dlp und Downloads,
 jedoch nicht für die SRG-SSR-Metadaten-API. Regionale Beschränkungen hängen weiterhin
@@ -139,6 +144,8 @@ curl -s -d "Fertig: $3 ($5)" https://ntfy.sh/mein-thema
   entfernt. Nach dem Fortsetzen wird sie neu geladen.
 - Verschiebt oder löscht das Skript die Videodatei, kann Sonarr/Radarr sie nicht mehr
   importieren.
+- Bei den gemeinsamen [Ablagen](#ablage-der-downloads) ist `$1` der Kategorie-Ordner oder
+  der Download-Pfad selbst und enthält auch andere Downloads.
 - Das Docker-Image basiert auf Alpine und enthält `sh` und `curl`, aber weder `bash` noch
   Python. Skripte mit `#!/bin/bash` laufen dort nicht.
 - Auswählbar sind nur Dateien aus dem Skriptordner. Den Ordner legt ausschließlich
@@ -274,13 +281,13 @@ image: ghcr.io/rundfunkarr/rundfunkarr:nightly
 Für reproduzierbare Deployments kann statt `latest` auch eine feste Version verwendet werden:
 
 ```yaml
-image: ghcr.io/rundfunkarr/rundfunkarr:1.5.0
+image: ghcr.io/rundfunkarr/rundfunkarr:1.5.2
 ```
 
 Der Git-Tag-Alias mit `v`-Präfix ist ebenfalls verfügbar:
 
 ```bash
-docker pull ghcr.io/rundfunkarr/rundfunkarr:v1.5.0
+docker pull ghcr.io/rundfunkarr/rundfunkarr:v1.5.2
 ```
 
 Unten in der Seitenleiste und unter Einstellungen → System steht bei Release-Images die
@@ -342,6 +349,10 @@ npm start
 | `POST_PROCESS_SCRIPTS_DIR` | Ordner für Post-Processing-Skripte | `scripts` neben der Datenbank (Docker: `/app/prisma/data/scripts`) |
 | `DIAGNOSTICS_ADMIN_KEY` | Admin-Schlüssel für Diagnose, Verbindungstest und Protokoll einschließlich Export; mindestens 32 Zeichen | leer (Zugriff gesperrt) |
 | `LOG_LEVEL` | Mindeststufe für Server-Logs und das Protokoll: `debug`, `info`, `warn` oder `error` | `info` |
+| `RULESET_REGEX_TIMEOUT_MS` | Maximale Laufzeit eines regulären Ausdrucks in Rulesets (10–10000) | `100` |
+| `RULESET_REGEX_COOLDOWN_MS` | Sperre eines Ausdrucks nach einer Zeitüberschreitung (0–600000) | `60000` |
+| `RULESET_REGEX_QUEUE_WAIT_MS` | Wartezeit einer Auswertung in der Warteschlange (100–60000) | `2000` |
+| `RULESET_REGEX_MAX_PENDING` | Maximal laufende und wartende Auswertungen (1–1024) | `64` |
 
 Beim Serverstart werden nichtleere Werte aus `TVDB_API_KEY`, `TVDB_PIN`,
 `TMDB_API_KEY`, `DOWNLOAD_FOLDER_PATH`, `MEDIATHEK_SOURCE` und den `NOTIFY_*`-Variablen
@@ -356,6 +367,24 @@ Protokoll unter **Diagnose & Protokoll** schreibt. Mit `info` erscheinen
 eingehende Suchanfragen, Ergebnisse, Downloads, Skripte und Imports; `debug`
 ergänzt Details zu Suchschritten, Regelwerken, Metadaten-Abfragen und
 Downloadschritten. Ungültige Werte werden mit einer Warnung ignoriert.
+
+### Ablage der Downloads
+
+Unter Einstellungen → Allgemein → **Ablage** legst du fest, wo fertige Dateien im
+Download-Pfad landen. Manuelle Downloads ohne Kategorie gehören zur Kategorie `default`.
+
+| Ablage | Beispiel |
+|--------|----------|
+| Eigener Ordner pro Download (Standard) | `/downloads/tv/<ID>/Tatort.mkv` |
+| Ordner pro Kategorie | `/downloads/tv/Tatort.mkv` |
+| Direkt im Download-Pfad | `/downloads/Tatort.mkv` |
+
+Der eigene Ordner pro Download entspricht SABnzbd. In den beiden gemeinsamen Ablagen
+überschreibt RundfunkArr keine vorhandene Datei: Gibt es den Namen schon, bekommt der neue
+Download einen Zusatz wie `Tatort (2).mkv`. „Löschen mit Dateien“ entfernt nur die Datei,
+die dieser Download abgelegt hat, auch wenn inzwischen eine andere unter demselben Namen liegt.
+Sonarr und Radarr importieren in allen drei Ablagen die einzelne Datei. Post-Processing-Skripte erhalten in den gemeinsamen Ablagen den
+gemeinsamen Ordner als `$1`; ein Skript darf diesen Ordner dann nicht als Ganzes löschen.
 
 ### Diagnose und Protokoll schützen
 
@@ -476,7 +505,7 @@ RundfunkArr bietet eine vollständige Web-Oberfläche mit:
 - **Serien** und **Filme** - Zwischengespeicherte Serien aus TVDB und Filmsuche in den Mediatheken
 - **Rulesets** - Zuordnungsregeln ansehen, prüfen und lokal überschreiben
 - **Einstellungen** - Alle Einstellungen konfigurieren:
-  - Download-Pfad, Qualitäts-Präferenzen, Untertitel und optionale MKV-Konvertierung
+  - Download-Pfad, Ablage, Qualitäts-Präferenzen, Untertitel und optionale MKV-Konvertierung
   - API Keys für TVDB/TMDB/SRG-SSR
   - Matching-Strategie und Schwellwerte
   - Benachrichtigungen per Webhook, ntfy, Gotify und Discord

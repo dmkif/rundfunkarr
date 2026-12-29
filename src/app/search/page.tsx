@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Thumbnail } from "@/components/shared/thumbnail";
 import { cn } from "@/lib/utils";
 import { formatDuration, formatSize, formatDate } from "@/lib/formatters";
+import { isSignLanguageVersion } from "@/lib/media-metadata";
 import type { SearchResult } from "@/app/api/search/route";
 
 type Quality = "low" | "standard" | "high";
@@ -58,6 +59,7 @@ function SearchView() {
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [limited, setLimited] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -97,6 +99,7 @@ function SearchView() {
       setTotal(data.total);
       setHasMore(data.hasMore);
       setLimited(data.limited);
+      setIncomplete(data.incomplete === true);
       setSearched(true);
     } catch (e) {
       if (request === sequence.current)
@@ -351,6 +354,12 @@ function SearchView() {
             )}
           </CardHeader>
           <CardContent className="space-y-3">
+            {incomplete && (
+              <Notice tone="warn">
+                Nicht alle Quellen haben geantwortet. Die Ergebnisse können unvollständig sein; eine
+                erneute Suche fragt alle Quellen noch einmal ab.
+              </Notice>
+            )}
             {limited && (
               <Notice tone="warn">
                 Die Grenze von 1.000 Quelltreffern wurde erreicht. Bitte die Suche eingrenzen, um
@@ -430,7 +439,7 @@ function SearchView() {
                       <span className="break-words text-muted-foreground">{result.topic}</span>
                       {result.category === "movie" && <Badge variant="secondary">Film</Badge>}
                       {result.category === "tv" && <Badge variant="secondary">Serie</Badge>}
-                      {result.title.includes("Gebärdensprache") && (
+                      {isSignLanguageVersion(result.title) && (
                         <Flag title="Mit Gebärdensprache">DGS</Flag>
                       )}
                       {(result.title.includes("Audiodeskription") ||
